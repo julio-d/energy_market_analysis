@@ -282,6 +282,18 @@ def render_pv_plant_tab():
             st.metric("Min Daily Sun Hours", f"{min_daily_sun_hours:.0f} hrs")
             
         st.markdown("---")
+
+        csv_df = combined.rename(columns={'generation_kw': 'generation (kW)'})
+        csv_df['sun_active'] = sun_mask
+        csv_bytes = csv_df.to_csv(index=True, index_label='datetime').encode('utf-8')
+        st.download_button(
+            "⬇️ Download Prices & PV Production (CSV)",
+            data=csv_bytes,
+            file_name=f"pv_plant_simulation_{country}_{start_date}_{end_date}.csv",
+            mime="text/csv",
+        )
+
+        st.markdown("---")
         st.markdown("### 📊 Market Prices with Solar Generation Shading")
         st.markdown(f"<div style='font-size:0.8rem; color:#666; font-style:italic; margin-top:-0.5rem; margin-bottom:1rem;'>PV production and the respective gold shading are determined based on an active generation threshold of >2% of the installed power.</div>", unsafe_allow_html=True)
         
