@@ -49,6 +49,7 @@ Arbitrage benefits detail:
 ├── ⚙️ config.py                # Configuration and styling
 ├── 🎨 ui_components.py         # User interface components
 ├── 📊 data_loader.py           # Data loading and caching
+├── 🗄️ price_store.py           # Local price store (data/prices/)
 ├── 📈 plotting_utils.py        # Visualization functions
 ├── 🧮 statistics_utils.py      # Statistical calculations
 ├── ⚡ arbitrage_calculator.py  # Battery arbitrage algorithms
@@ -152,6 +153,22 @@ streamlit run main.py
 > If ENTSO-E is unreachable or the key is missing, the app automatically
 > falls back to the MIBEL library importer. The current data source is shown in a
 > small caption under each plot.
+
+### Local price store
+
+Day-ahead prices for Spain and Portugal from 2024-01-01 onwards are kept in
+the repository as monthly CSV files (`data/prices/YYYY-MM.csv`, UTC timestamps,
+`ES`/`PT` columns), so most requests never touch the API:
+
+  * **Dates held in the store:** read from the CSV files (fast).
+  * **Dates before 2024:** fetched from ENTSO-E (MIBEL library as fallback).
+  * **Dates after the store ends:** fetched from ENTSO-E (MIBEL library as fallback).
+
+The app never writes to the store. To extend it (e.g. once a year), run:
+
+```bash
+python scripts/update_prices.py
+```
 
 ### Dependencies
 

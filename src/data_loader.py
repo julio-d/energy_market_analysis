@@ -6,6 +6,8 @@ from datetime import datetime
 import pandas as pd
 import streamlit as st
 
+import price_store
+
 logger = logging.getLogger(__name__)
 
 
@@ -143,29 +145,18 @@ def _load_via_mibel_library(start_date, end_date, country):
     return result_df
 
 
-@st.cache_data(show_spinner=False)
-def load_mibel_data(start_date, end_date, country="Spain"):
-    """Load MIBEL Iberian day-ahead prices.
-
-    Primary source: ENTSO-E Transparency Platform (native resolution, may be
-    15-min or 60-min depending on the period/zone).
-    Fallback: MIBEL library via the OMIEData package (hourly) if ENTSO-E fails or returns empty.
-
-    Returns a DataFrame indexed by tz-naive ``datetime`` with a single
-    ``price`` column. ``df.attrs['source']`` indicates which provider served
-    the data.
-    """
-    # Try ENTSO-E first.
-    try:
-        df = _load_via_entsoe(start_date, end_date, country)
-        return df
-    except Exception as e:
-        safe_err = _sanitize(e)
-        logger.warning("ENTSO-E fetch failed, falling back to MIBEL library: %s", safe_err)
-        st.info(
-            "Primary data source is temporarily unavailable. "
-            "Loading prices from the backup source instead..."
-        )
+def _load_from_api(start_date, end_date, country, try_entsoe=True):
+    """ENTSO-E first, MIBEL library as fallback. Returns None on failure."""
+    if try_entsoe:
+        try:
+            return _load_via_entsoe(start_date, end_date, country)
+        except Exception as e:
+            safe_err = _sanitize(e)
+            logger.warning("ENTSO-E fetch failed, falling back to MIBEL library: %s", safe_err)
+    st.info(
+        "Primary data source is temporarily unavailable. "
+        "Loading prices from the backup source instead..."
+    )
 
     # MIBEL-library fallback.
     try:
@@ -180,3 +171,65 @@ def load_mibel_data(start_date, end_date, country="Spain"):
             "Please try again in a few minutes or pick a different date range."
         )
         return None
+
+
+def _store_to_price_frame(df_utc, country):
+    """UTC store frame (ES/PT columns) -> tz-naive local ``price`` frame."""
+    zone = price_store.COUNTRY_ZONE.get(country, "ES")
+    df = df_utc[[zone]].rename(columns={zone: "price"}).dropna()
+    return _to_local_naive_index(df)
+
+
+@st.cache_data(show_spinner=False)
+def load_mibel_data(start_date, end_date, country="Spain"):
+    """Load MIBEL Iberian day-ahead prices.
+
+    - Days from 2024-01-01 held in ``data/prices/`` are read locally.
+    - Days before 2024 come from ENTSO-E (MIBEL library as fallback).
+    - Days newer than the store come from ENTSO-E (MIBEL library as fallback).
+
+    The app never writes to the store; it is refreshed by hand with
+    ``scripts/update_prices.py``.
+
+    Returns a DataFrame indexed by tz-naive ``datetime`` with a single
+    ``price`` column. ``df.attrs['source']`` indicates which provider(s)
+    served the data.
+    """
+    start = pd.Timestamp(start_date).normalize()
+    end = pd.Timestamp(end_date).normalize()
+    one_day = pd.Timedelta(days=1)
+    parts, sources = [], []
+
+    # 1) Before the store: API.
+    if start < price_store.STORE_START:
+        df = _load_from_api(start, min(end, price_store.STORE_START - one_day), country)
+        if df is None or df.empty:
+            return None
+        parts.append(df)
+        sources.append(df.attrs.get("source", "n/a"))
+
+    # 2) Held in the store: local files.
+    cov = price_store.coverage_end()
+    if cov is not None and end >= price_store.STORE_START:
+        s, e = max(start, price_store.STORE_START), min(end, cov)
+        if s <= e:
+            df = _store_to_price_frame(price_store.read_range(s, e), country)
+            if not df.empty:
+                parts.append(df)
+                sources.append("Local store (ENTSO-E)")
+
+    # 3) Newer than the store: API (not saved).
+    first_missing = cov + one_day if cov is not None else price_store.STORE_START
+    if end >= first_missing:
+        df = _load_from_api(max(start, first_missing), end, country)
+        if df is not None and not df.empty:
+            parts.append(df)
+            sources.append(df.attrs.get("source", "n/a"))
+        elif not parts:
+            return None
+
+    if not parts:
+        return None
+    result = pd.concat(parts).sort_index()
+    result.attrs["source"] = " + ".join(dict.fromkeys(sources))
+    return result
