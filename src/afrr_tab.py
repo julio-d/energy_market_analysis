@@ -251,9 +251,9 @@ def _render_kpis(df):
                  help="Average upward aFRR capacity contracted by the TSO (ENTSO-E 17.1.B).")
     r3[1].metric("Avg band down", _fmt(df["band_down"].mean(), " MW", 0),
                  help="Average downward aFRR capacity contracted by the TSO (ENTSO-E 17.1.B).")
-    r3[2].metric("Avg band price up", _fmt(df["band_price_up"].mean(), " €/MW/h", 2),
+    r3[2].metric("Avg band price up (€/MW/h)", _fmt(df["band_price_up"].mean(), "", 2),
                  help="Average price of the upward capacity band (ENTSO-E 17.1.C).")
-    r3[3].metric("Avg band price down", _fmt(df["band_price_down"].mean(), " €/MW/h", 2),
+    r3[3].metric("Avg band price down (€/MW/h)", _fmt(df["band_price_down"].mean(), "", 2),
                  help="Average price of the downward capacity band (ENTSO-E 17.1.C).")
 
 
