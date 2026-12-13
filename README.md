@@ -35,6 +35,8 @@ Arbitrage benefits detail:
   * **📈 MIBEL Market Analysis:** Electricity prices monitoring and visualization for Spain and Portugal
   * **🔋 BESS Arbitrage Calculator:** Benefit calculator for BESS in arbitrage mode doing 1 or 2 cycles/day
   * **☀️ PV Plant Simulation:** PVGIS API integration for 1 MWp photovoltaic generation timeseries, captured market price calculation, capture rate, sun hour statistics, and shaded price plots
+  * **🔁 mFRR Balancing Market:** MARI mFRR price vs day-ahead, upward/downward signal, hour-of-day heatmaps and offered bid depth for Spain and Portugal
+  * **⚖️ aFRR Balancing Market:** Upward/downward aFRR energy prices vs day-ahead, activated energy, capacity band prices and the band revenue of 1 MW for Spain and Portugal
   * **📅 Flexible Time Ranges:** Totally customizable time ranges allow flexible analyses
   * **📊 Interactive Visualizations:** Plotly-powered charts and graphs to provide detailed data
   * **💰 Financial Modeling:** Degradation models, ROI calculations, and payback periods
@@ -50,12 +52,17 @@ Arbitrage benefits detail:
 ├── 🎨 ui_components.py         # User interface components
 ├── 📊 data_loader.py           # Data loading and caching
 ├── 🗄️ price_store.py           # Local price store (data/prices/)
+├── 🗄️ balancing_common.py      # ENTSO-E balancing parser + monthly CSV store
+├── 🗄️ mfrr_store.py            # Local mFRR store (data/mfrr/)
+├── 🗄️ afrr_store.py            # Local aFRR store (data/afrr/)
 ├── 📈 plotting_utils.py        # Visualization functions
 ├── 🧮 statistics_utils.py      # Statistical calculations
 ├── ⚡ arbitrage_calculator.py  # Battery arbitrage algorithms
 ├── 📋 mibel_tab.py             # Market analysis tab
 ├── 🔋 arbitrage_tab.py         # Arbitrage analysis tab
-└── ☀️ pv_plant_tab.py          # PV Plant simulation & captured price tab
+├── ☀️ pv_plant_tab.py          # PV Plant simulation & captured price tab
+├── 🔁 mfrr_tab.py              # mFRR balancing market tab
+└── ⚖️ afrr_tab.py              # aFRR balancing market tab
 ```
 -----
 
@@ -97,6 +104,24 @@ Arbitrage benefits detail:
   * **Captured Market Price & Capture Rate:** Computes volume-weighted average price received during solar generation hours vs. baseload price
   * **Sun Hours Metrics:** Total, average daily, maximum, and minimum sun hours over the selected period (accounting for mixed hourly and 15-minute market data resolution)
   * **Interactive Shaded Price Plot:** Visualizes hourly/15-minute market prices with transparent gold/yellow background shading highlighting active solar production hours
+
+### 4\. mFRR Balancing Market
+
+  * **MARI Price vs Day-Ahead:** 15-min mFRR price (ENTSO-E 17.1.F, scheduled activation) against the day-ahead price, with the spread shown below
+  * **Upward / Downward Signal:** ENTSO-E publishes one MARI price for both directions and no activated mFRR volumes for ES/PT, so the direction is read from the spread (mFRR above day-ahead = upward, below = downward)
+  * **Hour-of-Day Heatmaps:** Average spread, share of upward quarter-hours or average mFRR price by hour and month
+  * **Spread Distribution:** Hours per 10 €/MWh spread bin
+  * **Offered Bid Depth:** Upward and downward mFRR energy offered by BSPs (ENTSO-E 12.3.E), over time and by hour of day
+  * **Local Store:** `data/mfrr/` holds the data since MARI go-live (PT: March 2024, ES: December 2024), refreshed with `python scripts/update_prices.py`
+
+### 5\. aFRR Balancing Market
+
+  * **Energy Prices vs Day-Ahead:** Separate upward and downward 15-min aFRR energy prices (ENTSO-E 17.1.F) against the day-ahead price, with the activated energy in each direction below
+  * **Hour-of-Day Heatmaps:** Net activation (up − down), upward/downward energy price or band price by hour and month
+  * **Activated Energy:** Activated aFRR energy per direction (ENTSO-E 12.3.E) and utilisation (activated ÷ offered) by hour of day
+  * **Capacity Band:** Contracted band MW and price (€/MW/h, ENTSO-E 17.1.B/C) per direction, hourly profile, and the cumulative band revenue of 1 MW
+  * **Data Gaps:** ENTSO-E has no aFRR energy prices for Portugal from 14 March 2024 to 16 November 2025; Spain switched to the PICASSO-era local price on 17 June 2025
+  * **Local Store:** `data/afrr/` holds the data since January 2024, refreshed with `python scripts/update_prices.py` (or `--only afrr`)
 
 -----
 
